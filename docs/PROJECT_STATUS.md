@@ -225,3 +225,8 @@ a1 RAM activity test; bez zmeny bežiacej aplikácie/riadenia čerpadla/siete.
 Nasadenie nového portálAPI a klienta sa musí overiť osobitne, potom otestovať
 skutočný schválený SHA, activity odklad a report. Klient bez schválenia
 nesmie nič meniť. Reboot a main flotila sa touto etapou nevykonávajú.
+
+### Benígny kandidát automatického testu
+
+1.4.6-testing.2 mení iba číslo verzie a tento záznam oproti testing.1.
+Slúži na overenie schváleného SHA/okna/aktivity bez zmeny funkcií pumpy.
