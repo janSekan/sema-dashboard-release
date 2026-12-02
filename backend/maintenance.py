@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 import hmac
+import fcntl
 import logging
 import os
 import sqlite3
@@ -46,8 +47,26 @@ def process_id():
     return f"{os.getpid()}:{Path('/proc/self/stat').read_text().split(') ', 1)[1].split()[19]}"
 
 
+def update_unit():
+    return 'sema-update-manual.service' if Path('/etc/systemd/system/sema-update-manual.service').is_file() else 'sema-update.service'
+
+
+UPDATE_LOCK=Path('/home/jan/sema/.git/sema-update.lock')
+
+
+def updating():
+    try:
+        if UPDATE_LOCK.is_symlink():return True
+        with open(UPDATE_LOCK,'rb') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:return True
+        return False
+    except FileNotFoundError:return False
+    except OSError:return True
+
+
 def unit_state():
-    result = execute('/usr/bin/systemctl', 'show', 'sema-update.service',
+    result = execute('/usr/bin/systemctl', 'show', update_unit(),
                      '--property=ActiveState,Result,ExecMainStartTimestampMonotonic')
     if result.returncode:
         raise RuntimeError('Cannot read update unit')
@@ -124,7 +143,7 @@ def dispatch(job_id):
         commands = {
             'restart_dashboard': ('restart', '--no-block', 'sema.service'),
             'reboot': ('reboot', '--no-block'),
-            'update': ('start', '--no-block', 'sema-update.service'),
+            'update': ('start', '--no-block', update_unit()),
         }
         try:
             result = execute('/usr/bin/sudo', '-n', '/usr/bin/systemctl', *commands[job['action']])
@@ -181,7 +200,7 @@ def submit(payload: Submit, request: Request, response: Response, tasks: Backgro
         if conn.execute('SELECT 1 FROM jobs WHERE requested>?', (time.time()-60,)).fetchone():
             raise HTTPException(429, 'Wait at least one minute between maintenance requests.')
         unit = unit_state()
-        if unit.get('ActiveState') in ('active', 'activating', 'deactivating'):
+        if updating() or unit.get('ActiveState') in ('active', 'activating', 'deactivating'):
             raise HTTPException(409, 'An update is already running; wait before maintenance.')
         if payload.action == 'update':
             channel()  # Validate; never allow the request to change channels.

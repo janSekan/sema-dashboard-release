@@ -208,3 +208,20 @@ Izolované vydanie obsahuje iba identitu zariadenia z portálu pre Admin/Superad
 Bivalent L/H pre Admin/Superadmin/Supervízor a konfiguráciu TÚV (výchozí zapnuté)
 vrátane nastavení, kariet a grafov. Bez zmien schémy, závislostí či siete.
 Automatické aktualizácie a retencia zostávajú mimo tohto vydania.
+
+## 2. 12. 2026 – kandidát testovania riadených aktualizácií001
+
+Samostatný testing plán je viazaný iba na sema-001/testing, oddelený od
+main rollout. Prepare/start/pause iba Superadmin, vyžaduje čerstvý report
+a zdravú ochranu001. Failure pozastaví iba príslušný plán. Nočný updater
+po registrácii nového timeru rešpektuje schválenie aj v testing; explicitný
+servis používa samostatnú manual unit. Ostatné jednotky sa nemenia.
+Portálový kandidát zavádza iba additive schema11/device_update_reports;
+retencia a backup integrácia sa nepridávajú. Vývojová schema12 bola
+usporiadaná report11/retencia12 (obe prídavné a opakovateľné).
+Lokálne210 portál testov,196 dashboard testov, oba buildy prešli. Na skutočnej
+001 v izolovanom teststage prešlo7 testovauto,32 update engine,2 permission
+a1 RAM activity test; bez zmeny bežiacej aplikácie/riadenia čerpadla/siete.
+Nasadenie nového portálAPI a klienta sa musí overiť osobitne, potom otestovať
+skutočný schválený SHA, activity odklad a report. Klient bez schválenia
+nesmie nič meniť. Reboot a main flotila sa touto etapou nevykonávajú.

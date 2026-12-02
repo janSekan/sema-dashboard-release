@@ -11,11 +11,11 @@ if [[ $(id -un) != jan ]]; then
     exit 1
 fi
 case "${1:-}" in
-    ''|--check|--retry-failed) ;;
-    *) echo "Usage: $0 [--check|--retry-failed]" >&2; exit 2 ;;
+    ''|--check|--retry-failed|--manual) ;;
+    *) echo "Usage: $0 [--check|--retry-failed|--manual]" >&2; exit 2 ;;
 esac
 if (( $# > 1 )); then
-    echo "Usage: $0 [--check|--retry-failed]" >&2
+    echo "Usage: $0 [--check|--retry-failed|--manual]" >&2
     exit 2
 fi
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=Explicit administrator SEMA update
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=jan
+Group=jan
+WorkingDirectory=/home/jan/sema
+ExecStart=/home/jan/sema/scripts/update.sh --manual
+TimeoutStartSec=600
+UMask=0077

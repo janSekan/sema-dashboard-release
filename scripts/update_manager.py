@@ -119,10 +119,16 @@ def ensure_guard(repo, commit):
     mapping = {'update_manager.py':'scripts/update_manager.py',
                'install.py':'scripts/update-recovery/install.py',
                'sema-update-recovery.service':'scripts/update-recovery/sema-update-recovery.service',
-               'sema-update-recovery.timer':'scripts/update-recovery/sema-update-recovery.timer'}
+               'sema-update-recovery.timer':'scripts/update-recovery/sema-update-recovery.timer',
+               'sema-automatic-update.service':'scripts/automatic-updates/sema-automatic-update.service',
+               'sema-automatic-update.timer':'scripts/automatic-updates/sema-automatic-update.timer',
+               'sema-update-manual.service':'scripts/automatic-updates/sema-update-manual.service'}
     targets = {'update_manager.py': GUARD,
                'sema-update-recovery.service':Path('/etc/systemd/system/sema-update-recovery.service'),
-               'sema-update-recovery.timer':Path('/etc/systemd/system/sema-update-recovery.timer')}
+               'sema-update-recovery.timer':Path('/etc/systemd/system/sema-update-recovery.timer'),
+               'sema-automatic-update.service':Path('/etc/systemd/system/sema-automatic-update.service'),
+               'sema-automatic-update.timer':Path('/etc/systemd/system/sema-automatic-update.timer'),
+               'sema-update-manual.service':Path('/etc/systemd/system/sema-update-manual.service')}
     payload = {}
     for name, relative in mapping.items():
         result = run('git', '-C', str(repo), 'show', f'{commit}:{relative}')
@@ -281,15 +287,23 @@ class Manager:
                 if result.returncode:emit('optional_watchdog_warning')
             except UpdateError:emit('optional_watchdog_warning')
 
-    def update(self, channel, retry_failed=False):
+    def update(self, channel, retry_failed=False, expected=None, defer=None):
         fd=self.lock()
         try:
             self.recover()
             if not wait_healthy(timeout=15,stable=1):raise UpdateError('current_version_unhealthy')
             previous=self.git('rev-parse','HEAD')
             ensure_guard(self.repo,previous)
-            self.git('fetch','origin',f'+refs/heads/{channel}:refs/remotes/origin/{channel}')
-            target=self.git('rev-parse','--verify',f'refs/remotes/origin/{channel}^{{commit}}')
+            if expected is not None:
+                if not SHA.fullmatch(expected):raise UpdateError('invalid_approval')
+                if defer and defer():raise UpdateError('automatic_deferred')
+                self.git('fetch','origin',expected)
+                target=self.git('rev-parse','--verify','FETCH_HEAD^{commit}')
+                if target!=expected:raise UpdateError('approval_mismatch')
+                if run('git','-C',str(self.repo),'merge-base','--is-ancestor',previous,target).returncode:raise UpdateError('automatic_downgrade_blocked')
+            else:
+                self.git('fetch','origin',f'+refs/heads/{channel}:refs/remotes/origin/{channel}')
+                target=self.git('rev-parse','--verify',f'refs/remotes/origin/{channel}^{{commit}}')
             if not SHA.fullmatch(target) or not SHA.fullmatch(previous):raise UpdateError('invalid_commit')
             tx=self.load()
             if target==previous:
@@ -301,6 +315,7 @@ class Manager:
             self.validate_candidate(target)
             if not (self.repo/'.env').is_file() or not (self.repo/'backend/data.db').is_file():
                 raise UpdateError('device_data_missing_before_update')
+            if defer and defer():raise UpdateError('automatic_deferred')
             tx=dict(version=1,phase='prepared',id=uuid4().hex,previous=previous,target=target,
                     failed=tx['failed'],started_at=time.time())
             # Reserve recovery BEFORE stopping/resetting the running version.
@@ -342,6 +357,7 @@ def main():
     options=parser.add_mutually_exclusive_group()
     options.add_argument('--recover-only',action='store_true')
     options.add_argument('--retry-failed',action='store_true')
+    options.add_argument('--manual',action='store_true')
     args=parser.parse_args()
     if os.geteuid()==0 or pwd.getpwuid(os.geteuid()).pw_name!='jan':
         raise SystemExit('Run updater as jan; never sudo Git.')
@@ -357,6 +373,9 @@ def main():
             try: manager.recover()
             finally:os.close(fd)
             return 0
+        if not args.manual and not args.retry_failed and (REPO/'scripts/auto_update.py').is_file() and Path('/etc/systemd/system/sema-automatic-update.timer').exists():
+            from auto_update import run as approved_update
+            return approved_update(REPO)
         return manager.update(channel(),args.retry_failed)
     except (UpdateError,OSError) as exc:
         emit('update_failed',reason=str(exc) if isinstance(exc,UpdateError) else 'local_io_error')

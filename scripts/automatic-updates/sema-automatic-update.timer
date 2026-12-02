@@ -1,0 +1,11 @@
+[Unit]
+Description=Check SEMA Portal for approved updates every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=60s
+Unit=sema-automatic-update.service
+
+[Install]
+WantedBy=timers.target

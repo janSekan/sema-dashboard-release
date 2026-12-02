@@ -155,6 +155,8 @@ async def lifespan(app: FastAPI):
                     await task
 
 app = FastAPI(lifespan=lifespan)
+from update_activity import router as update_activity_router
+app.include_router(update_activity_router)
 from maintenance import router as maintenance_router
 app.include_router(maintenance_router)
 app.include_router(ha_router)
