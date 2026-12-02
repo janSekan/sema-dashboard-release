@@ -230,3 +230,12 @@ nesmie nič meniť. Reboot a main flotila sa touto etapou nevykonávajú.
 
 1.4.6-testing.2 mení iba číslo verzie a tento záznam oproti testing.1.
 Slúži na overenie schváleného SHA/okna/aktivity bez zmeny funkcií pumpy.
+
+### Oprava odhalená fyzickým testom001
+
+/dev/shm súbory používateľa jan boli odstránené po poslednom SSH odhlásení
+(logind RemoveIPC defaultyes). Potvrdené neškodným probe súborom po10s.
+Aktivita aj cache/lock preto používajú /run/sema-automatic-updates, tmpfs,
+root-owned tmpfiles konfigurácia vytvára0700jan adresár aj po boote.
+Guard pripravenosť vyžaduje správny runtimeadresár. Bez vypínania logind ochrany
+a bez SD zápisov. Všetkých197 lokálnych testov OK; nasleduje živé overenie.

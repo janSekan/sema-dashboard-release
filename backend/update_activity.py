@@ -6,7 +6,7 @@ from auth import get_current_user
 from core.proxy_auth import require_trusted_access
 
 router=APIRouter(prefix='/device-api')
-ACTIVITY=Path('/dev/shm')/f'sema-dashboard-activity-{os.getuid()}.json'
+ACTIVITY=Path('/run/sema-automatic-updates/dashboard-activity.json')
 _last=0.0
 
 

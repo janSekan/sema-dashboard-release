@@ -8,8 +8,8 @@ import update_manager as engine
 
 REPO=Path('/home/jan/sema')
 CONFIG=Path('/home/jan/.config/sema/automatic-updates.json')
-RUNTIME=Path('/dev/shm')/f'sema-automatic-updates-{os.getuid()}'
-ACTIVITY=Path('/dev/shm')/f'sema-dashboard-activity-{os.getuid()}.json'
+RUNTIME=Path('/run/sema-automatic-updates')
+ACTIVITY=RUNTIME/'dashboard-activity.json'
 SHA=re.compile(r'[0-9a-f]{40}\Z')
 
 
@@ -35,6 +35,7 @@ def configuration(repo=REPO):
 
 def guard_ready():
     try:
+        if RUNTIME.is_symlink() or not RUNTIME.is_dir() or RUNTIME.stat().st_uid!=os.getuid() or RUNTIME.stat().st_mode&0o077:return False
         if not engine.GUARD.is_file() or engine.GUARD.stat().st_uid!=0:return False
         if engine.GUARD.stat().st_mode&0o022 or engine.GUARD.parent.stat().st_mode&0o022:return False
         engine.GUARD.read_bytes()

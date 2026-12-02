@@ -12,7 +12,8 @@ FILES = {'update_manager.py':Path('/usr/local/lib/sema-update/update_manager.py'
          'sema-update-recovery.timer':Path('/etc/systemd/system/sema-update-recovery.timer'),
          'sema-automatic-update.service':Path('/etc/systemd/system/sema-automatic-update.service'),
          'sema-automatic-update.timer':Path('/etc/systemd/system/sema-automatic-update.timer'),
-         'sema-update-manual.service':Path('/etc/systemd/system/sema-update-manual.service')}
+         'sema-update-manual.service':Path('/etc/systemd/system/sema-update-manual.service'),
+         'sema-automatic-updates.conf':Path('/etc/tmpfiles.d/sema-automatic-updates.conf')}
 TIMER = 'sema-update-recovery.timer'
 
 
@@ -49,6 +50,7 @@ def install(source, files=FILES, backups=Path('/var/backups')):
         execute('/usr/sbin/runuser','-u','jan','--','/usr/bin/python3','-c',
                 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); compile(p.read_bytes(),str(p),"exec")',
                 str(files['update_manager.py']))
+        execute('systemd-tmpfiles','--create',str(files['sema-automatic-updates.conf']))
         execute('systemctl','daemon-reload')
         execute('systemctl','enable',TIMER)
         execute('systemctl','restart',TIMER)

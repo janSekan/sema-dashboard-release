@@ -122,13 +122,15 @@ def ensure_guard(repo, commit):
                'sema-update-recovery.timer':'scripts/update-recovery/sema-update-recovery.timer',
                'sema-automatic-update.service':'scripts/automatic-updates/sema-automatic-update.service',
                'sema-automatic-update.timer':'scripts/automatic-updates/sema-automatic-update.timer',
-               'sema-update-manual.service':'scripts/automatic-updates/sema-update-manual.service'}
+               'sema-update-manual.service':'scripts/automatic-updates/sema-update-manual.service',
+               'sema-automatic-updates.conf':'scripts/automatic-updates/sema-automatic-updates.conf'}
     targets = {'update_manager.py': GUARD,
                'sema-update-recovery.service':Path('/etc/systemd/system/sema-update-recovery.service'),
                'sema-update-recovery.timer':Path('/etc/systemd/system/sema-update-recovery.timer'),
                'sema-automatic-update.service':Path('/etc/systemd/system/sema-automatic-update.service'),
                'sema-automatic-update.timer':Path('/etc/systemd/system/sema-automatic-update.timer'),
-               'sema-update-manual.service':Path('/etc/systemd/system/sema-update-manual.service')}
+               'sema-update-manual.service':Path('/etc/systemd/system/sema-update-manual.service'),
+               'sema-automatic-updates.conf':Path('/etc/tmpfiles.d/sema-automatic-updates.conf')}
     payload = {}
     for name, relative in mapping.items():
         result = run('git', '-C', str(repo), 'show', f'{commit}:{relative}')
