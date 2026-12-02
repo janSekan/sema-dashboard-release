@@ -241,3 +241,25 @@ Guard pripravenosť vyžaduje správny runtimeadresár. Bez vypínania logind oc
 a bez SD zápisov. Všetkých197 lokálnych testov OK; nasleduje živé overenie.
 
 1.4.6-testing.4 je benígny nasledovník RAM opravy testing.3: iba verzia a dokumentácia, kód nezmenený.
+
+## 2. 12. 2026 – kandidát opráv šumu diagnostiky a Wi-Fi fallbacku
+
+HealthEvents používa monotonic debounce90s pre sieť/peer/DNS/Tailscale,
+obnovu60s, kritický backend/frontend/needs_operator zaznamená okamžite.
+Komponenty potvrdzuje nezávisle, perzistentný posledný aktívny stav prežije
+restart služby; zmeny sa zapisujú atomicky, neznáme/paused nie sú obnova.
+Snapshot ostáva surový a watchdog Policy/obnovovacie prahy sa nemenia.
+WiFi watcher numeric NMstav + LC_ALLC, bounded120s grace pre aktiváciu,
+3neúspešnécykly predAP, retry zAP180s; zdravé kontroly nemenia NMprofil,
+nevypisujú názvy sietí. Skutočný slabýsignál008/010 vyžaduje riešenie pokrytia.
+Portál cached30s timedatectlNTPSynchronized; pred overeným časom nevytvára
+stale-watchdog udalosti a UI označí vek neoverený. Schéma11 ostáva.
+Testy kandidátov:213portal,184main-device,205testing-device, frontendbuild/lintOK.
+Nočnémainvydanie je samostatný1.4.5 z80b6e55 BEZautoupdateinfra, deviceidentity
+aDHWexperimentov; testing1.4.6-testing.5 zc26ddd1 zachováva všetky pilotovéfunkcie.
+Izolované worktrees /tmp/sema-diagnostics-fix-lg0qeaja/{portal,main-device,testing-device};
+metadata /tmp/sema-diagnostics-fix-paths.json. Zatiaľ žiadne vydanie/nasadenie.
+Používateľ má otázku na súhlas s opravnýmmainpooverení (aleboibapríprava).
+003/015odmietajúSSHkľúč, čaká sa ssh-copy-id na100.113.234.89 a100.126.213.9.
+010kľúč fungoval, aleterazpriebežnetimeoutuje/slabáWiFi; nemeniťsiete naslepo.
+Staréudalosti neboli potvrdené/mazané.
