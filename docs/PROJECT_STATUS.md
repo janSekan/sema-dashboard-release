@@ -239,3 +239,5 @@ Aktivita aj cache/lock preto používajú /run/sema-automatic-updates, tmpfs,
 root-owned tmpfiles konfigurácia vytvára0700jan adresár aj po boote.
 Guard pripravenosť vyžaduje správny runtimeadresár. Bez vypínania logind ochrany
 a bez SD zápisov. Všetkých197 lokálnych testov OK; nasleduje živé overenie.
+
+1.4.6-testing.4 je benígny nasledovník RAM opravy testing.3: iba verzia a dokumentácia, kód nezmenený.

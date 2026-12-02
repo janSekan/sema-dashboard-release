@@ -62,7 +62,7 @@ infraštruktúry musí byť zvlášť overené na001.
 - Okná sú v Europe/Bratislava vrátane letného času, predvolene02–05.
   Rovnaká hodina začiatku/konca znamená celý deň; podporované aj cez polnoc.
 - Viditeľný prihlásený frontend posiela minútový activity ping a pri udalostiach
-  najviac raz30s. Stav je iba v /dev/shm, bez zápisov na SD. Aktualizácia
+  najviac raz30s. Stav je iba v /run/sema-automatic-updates, bez zápisov na SD. Aktualizácia
   čaká najmenej10min od poslednej viditeľnej aktivity. Neustále otvorený
   kiosk preto automatiku môže odkladať trvalo; explicitný servis ostáva možný.
   HA telemetria/heartbeat neoznačujú ľudskú aktivitu.
@@ -146,3 +146,7 @@ release sa nevytvoril; browser/živý001/boot zostávajú na overenie.
 Pri zostavovaní budúceho release nepoužiť celý rozpracovaný checkout naslepo:
 obsahuje aj samostatné HA/retencia/hardvér zmeny. Vychádzať z overenej
 produkčnej source vetvy a zahrnúť iba schválené zmeny, ako pri1.4.3.
+
+RAM stav po fyzickom teste001 používa /run/sema-automatic-updates (tmpfs,
+0700jan, vytvorenie cez root tmpfiles); /dev/shm bol nevhodný, pretože
+logind RemoveIPC ho po SSH odhlásení vymazával.
