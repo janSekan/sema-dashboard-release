@@ -1,4 +1,5 @@
 #!/bin/bash
+export LC_ALL=C
 
 AP_CONNECTION="sema-ap"
 WIFI_DEVICE="wlan0"
@@ -7,15 +8,18 @@ SCRIPT_LOCK="/tmp/sema-wifi-watch.lock"
 FAIL_FILE="/tmp/sema-wifi-fail-count"
 LOCK_FILE="/tmp/sema-wifi-setup-active"
 AP_LAST_RETRY_FILE="/tmp/sema-ap-last-retry"
+CONNECTING_FILE="/tmp/sema-wifi-connecting-since"
+CONNECTING_GRACE=120
+CONNECTING_STUCK=0
 
-FAIL_LIMIT=2
+FAIL_LIMIT=3
 LOCK_TIMEOUT=300
 
 # Ako dlho má nmcli čakať na úspešné pripojenie WiFi
 CONNECT_TIMEOUT=30
 
 # Ako často skúšať návrat z AP na uloženú WiFi
-AP_RETRY_AFTER=600
+AP_RETRY_AFTER=180
 
 now=$(date +%s)
 
@@ -35,6 +39,19 @@ fi
 # ---------------------------------------------------------
 # Pomocné funkcie
 # ---------------------------------------------------------
+
+device_state() {
+    local value
+    value=$(nmcli -g GENERAL.STATE device show "$WIFI_DEVICE" 2>/dev/null) || return 1
+    value=${value%% *}
+    [[ "$value" =~ ^[0-9]+$ ]] || return 1
+    echo "$value"
+}
+
+ap_active() {
+    nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null \
+        | grep -q "^${AP_CONNECTION}:${WIFI_DEVICE}$"
+}
 
 get_ap_uuid() {
     nmcli -g connection.uuid connection show "$AP_CONNECTION" 2>/dev/null | head -n 1
@@ -98,9 +115,14 @@ try_saved_wifi() {
 
         [ -z "$uuid" ] && continue
 
-        name=$(get_connection_name "$uuid")
-
-        echo "Trying saved WiFi profile: $name ($uuid)"
+        local current_state
+        current_state=$(device_state) || return 0
+        if { [ "$current_state" = 100 ] && ! ap_active; } ||
+           { [ "$current_state" -ge 40 ] && [ "$current_state" -le 90 ] && [ "$CONNECTING_STUCK" = 0 ]; }; then
+            echo "WiFi connected or activation in progress; leaving it unchanged"
+            return 0
+        fi
+        echo "Trying saved WiFi profile"
 
         # Uložená zákaznícka WiFi musí zostať schopná
         # automatického pripojenia aj po reštarte.
@@ -125,7 +147,7 @@ try_saved_wifi() {
                ! nmcli -t -f NAME,DEVICE connection show --active \
                     | grep -q "^${AP_CONNECTION}:${WIFI_DEVICE}$"; then
 
-                echo "Connected to WiFi: $name"
+                echo "Connected to saved WiFi"
 
                 rm -f "$FAIL_FILE"
                 rm -f "$AP_LAST_RETRY_FILE"
@@ -134,7 +156,7 @@ try_saved_wifi() {
             fi
         fi
 
-        echo "Failed to connect to WiFi: $name"
+        echo "Saved WiFi connection attempt did not finish"
 
     done < <(get_saved_wifi_uuids)
 
@@ -173,6 +195,28 @@ if [ -f "$LOCK_FILE" ]; then
     fi
 fi
 
+
+# NetworkManager errors/initialization are not proof that WiFi is absent.
+state=$(device_state) || { echo "WiFi state unavailable; no network changes"; exit 0; }
+if [ "$state" -lt 30 ]; then
+    echo "WiFi device unavailable or unmanaged; no network changes"
+    exit 0
+fi
+if [ "$state" -ge 40 ] && [ "$state" -le 90 ]; then
+    since=$now
+    if [ -f "$CONNECTING_FILE" ]; then
+        candidate=$(cat "$CONNECTING_FILE" 2>/dev/null)
+        if [[ "$candidate" =~ ^[0-9]+$ ]] && [ "$candidate" -le "$now" ]; then since=$candidate; fi
+    fi
+    echo "$since" > "$CONNECTING_FILE"
+    if [ $((now - since)) -lt "$CONNECTING_GRACE" ]; then
+        echo "WiFi activation in progress; waiting for NetworkManager"
+        exit 0
+    fi
+    CONNECTING_STUCK=1
+else
+    rm -f "$CONNECTING_FILE"
+fi
 
 # ---------------------------------------------------------
 # Je aktívny AP?
@@ -239,14 +283,12 @@ fi
 # Je už pripojená normálna WiFi?
 # ---------------------------------------------------------
 
-if nmcli -t -f DEVICE,STATE device \
-        | grep -q "^${WIFI_DEVICE}:connected$"; then
+if [ "$state" = 100 ]; then
 
     echo "WiFi connected"
 
     # AP sa po prípadnom reštarte nesmie automaticky zapnúť.
-    nmcli connection modify "$AP_CONNECTION" connection.autoconnect no
-
+    # Healthy checks must not rewrite persistent NetworkManager profiles.
     rm -f "$FAIL_FILE"
     rm -f "$AP_LAST_RETRY_FILE"
 
@@ -307,6 +349,11 @@ fi
 
 
 # Po dosiahnutí limitu prejdeme do AP režimu
+latest_state=$(device_state) || exit 0
+if [ "$latest_state" -ge 40 ] && [ "$latest_state" -le 90 ]; then
+    echo "NetworkManager is still activating WiFi; keeping AP disabled"
+    exit 0
+fi
 if [ "$fail_count" -ge "$FAIL_LIMIT" ]; then
 
     echo "WiFi connection failed $FAIL_LIMIT times. Starting AP."

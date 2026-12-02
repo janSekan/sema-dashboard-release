@@ -9,13 +9,17 @@ from uuid import uuid4
 
 OBSERVATIONS = {'backend', 'frontend', 'tailscale', 'peer', 'network', 'wan', 'dns'}
 ACTIONS = {'backend', 'nginx', 'wifi', 'tailscale', 'peer', 'reboot'}
+NETWORK_CONFIRM_SECONDS = 90
+RECOVERY_CONFIRM_SECONDS = 60
 
 
 class HealthEvents:
     def __init__(self, directory=Path('/var/lib/sema-device-health'), runtime=Path('/run/sema-device-health')):
         self.path = directory/'events.db'
         self.status = runtime/'status.json'
-        self.previous = None
+        self.previous = set()
+        self.pending = {}
+        self.recovering = {}
         self.action_keys = set()
         with self.connect() as conn:
             conn.execute('CREATE TABLE IF NOT EXISTS metadata(source_id TEXT NOT NULL)')
@@ -23,6 +27,14 @@ class HealthEvents:
                 conn.execute('INSERT INTO metadata VALUES(?)', (str(uuid4()),))
             conn.execute('''CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ts REAL NOT NULL, kind TEXT NOT NULL, severity TEXT NOT NULL, details TEXT NOT NULL)''')
+            last = conn.execute("SELECT kind,details FROM events WHERE kind IN ('problem','recovered') ORDER BY id DESC LIMIT 1").fetchone()
+            if last:
+                try:
+                    details = json.loads(last[1])
+                    active = details.get('active_components', details.get('components', []) if last[0] == 'problem' else [])
+                    self.previous = set(active) & OBSERVATIONS
+                except (ValueError, TypeError):
+                    pass
         os.chmod(self.path, 0o640)
 
     @contextmanager
@@ -37,12 +49,16 @@ class HealthEvents:
             conn.close()
 
     def event(self, kind, severity, details):
+        self.events([(kind, severity, details)])
+
+    def events(self, records):
         with self.connect() as conn:
-            conn.execute('INSERT INTO events(ts,kind,severity,details) VALUES(?,?,?,?)',
-                         (time.time(), kind, severity, json.dumps(details, sort_keys=True)))
+            conn.executemany('INSERT INTO events(ts,kind,severity,details) VALUES(?,?,?,?)',
+                             [(time.time(), kind, severity, json.dumps(details, sort_keys=True))
+                              for kind, severity, details in records])
             conn.execute('DELETE FROM events WHERE id <= (SELECT COALESCE(MAX(id),0)-5000 FROM events)')
 
-    def snapshot(self, observation, mode, paused):
+    def snapshot(self, observation, mode, paused, now=None):
         observation = {k: v for k, v in observation.items() if k in OBSERVATIONS}
         snapshot = dict(version=1, sampled_at=time.time(), observation=observation, mode=mode, paused=bool(paused))
         tmp = self.status.with_suffix('.tmp')
@@ -50,16 +66,39 @@ class HealthEvents:
         os.chmod(tmp, 0o640)
         os.replace(tmp, self.status)  # /run is RAM: this is not an SD write.
         if paused:
+            self.pending.clear()
+            self.recovering.clear()
             return
-        faults = sorted(k for k, v in observation.items()
-                        if v in ('failed', 'needs_operator', 'local_down', 'upstream') or (k == 'wan' and v is False))
-        if faults != self.previous:
-            if faults:
-                self.event('problem', 'warning', dict(components=faults, mode=mode))
-            elif self.previous:
-                self.event('recovered', 'info', dict(components=self.previous, mode=mode))
+        now = time.monotonic() if now is None else now
+        active = set(self.previous)
+        for component in OBSERVATIONS:
+            value = observation.get(component)
+            failed = value in ('failed', 'needs_operator', 'local_down', 'upstream') or (component == 'wan' and value is False)
+            healthy = value is True if component == 'wan' else value == 'ok'
+            if failed:
+                self.recovering.pop(component, None)
+                since = self.pending.setdefault(component, now)
+                if component in ('backend', 'frontend') or value == 'needs_operator' or now - since >= NETWORK_CONFIRM_SECONDS:
+                    active.add(component)
+            else:
+                self.pending.pop(component, None)
+                if not healthy:
+                    self.recovering.pop(component, None)
+                elif component in active:
+                    since = self.recovering.setdefault(component, now)
+                    if now - since >= RECOVERY_CONFIRM_SECONDS:
+                        active.remove(component)
+                        self.recovering.pop(component, None)
+        added, removed = active - self.previous, self.previous - active
+        records = []
+        for kind, components, severity in (('recovered', removed, 'info'), ('problem', added, 'warning')):
+            if components:
+                records.append((kind, severity, dict(components=sorted(components), active_components=sorted(active), mode=mode)))
+        if records:
+            self.events(records)  # Persist both changes atomically; retry on write failure.
+            self.previous = active
+            if not active:
                 self.action_keys.clear()
-            self.previous = faults
 
     def action(self, action, outcome, mode):
         if action not in ACTIONS:
