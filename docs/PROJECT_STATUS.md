@@ -201,3 +201,10 @@ Presný otestovaný a4c9031 povýšený do distribučného main cez promote_rele
 
 Priame main vydanie na používateľský pokyn; DERP + chránený updater,
 174 lokálnych testov; živé testing preskočené. WATCHDOG_RELEASE_143.md.
+
+## 2. 12. 2026 – kandidát vydania identity, bivalentu a konfigurácie TÚV
+
+Izolované vydanie obsahuje iba identitu zariadenia z portálu pre Admin/Superadmin,
+Bivalent L/H pre Admin/Superadmin/Supervízor a konfiguráciu TÚV (výchozí zapnuté)
+vrátane nastavení, kariet a grafov. Bez zmien schémy, závislostí či siete.
+Automatické aktualizácie a retencia zostávajú mimo tohto vydania.
