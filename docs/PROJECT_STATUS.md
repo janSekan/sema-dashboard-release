@@ -263,3 +263,11 @@ Používateľ má otázku na súhlas s opravnýmmainpooverení (aleboibapríprav
 003/015odmietajúSSHkľúč, čaká sa ssh-copy-id na100.113.234.89 a100.126.213.9.
 010kľúč fungoval, aleterazpriebežnetimeoutuje/slabáWiFi; nemeniťsiete naslepo.
 Staréudalosti neboli potvrdené/mazané.
+
+## 3. 12. 2026 – RAM pilot pripravovaný iba pre001
+
+Izolovaná vetva feature/ram-pilot-20261202 v /tmp/sema-ram-pilot-20261202/device.
+Novýram_store/ram_api, dual legacy export,120s emergency/300s batching,
+rootdiagnostika+volatilejournal, zramwritebackoff, nočný preflight/checkpoint,
+backup/rollback infra. Verzia1.4.7-testing.1; zákaznícky main sa nemení.
+Koncepcia/limity a testy: docs/RAM_OPTIMIZATION.md. Zatiaľ nenasadené.

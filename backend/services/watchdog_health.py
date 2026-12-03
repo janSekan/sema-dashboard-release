@@ -4,12 +4,22 @@ import json
 from pathlib import Path
 import sqlite3
 import time
+try:
+    import ram_store
+except ModuleNotFoundError:
+    ram_store = None
 
 DB = Path('/var/lib/sema-device-health/events.db')
 STATUS = Path('/run/sema-device-health/status.json')
 
 
 def export_watchdog(after=0, source=None):
+    if ram_store and ram_store.enabled():
+        try:
+            source_id,rows=ram_store.read_health()
+            snapshot=json.loads(STATUS.read_text())
+            return dict(version=1,available=True,source_id=source_id,snapshot=snapshot,stale=False,gap=False,events=rows)
+        except (OSError,sqlite3.Error,ValueError,TypeError):return {'version':1,'available':False}
     if not DB.is_file():
         return {'version': 1, 'available': False}
     try:

@@ -682,6 +682,10 @@ def sync_status(
     return result
 
 
+from ram_api import create_router as create_ram_router
+app.include_router(create_ram_router(sync_status,collector,DEVICE_ID,f'{API_BASE}/sync'))
+
+
 
 if APP_ENV == "production":
 

@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""Explicit pilot root bridge; materialize code from the exact published commit."""
+from pathlib import Path
+import re,subprocess,tempfile,sys
+FILES={name:'scripts/ram-optimization/'+name for name in ('install.py','checkpoint.py','reboot.py','rollback.py','cron_plan.py')}
+FILES['ram_store.py']='backend/ram_store.py'
+
+def main():
+ repo=Path('/home/jan/sema')
+ if Path('/etc/hostname').read_text().strip()!='sema-001':raise SystemExit('Only sema-001 testing')
+ commit=subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip()
+ if not re.fullmatch('[a-f0-9]{40}',commit):raise SystemExit('Invalid release')
+ stage=Path(tempfile.mkdtemp(prefix='sema-ram-install-',dir='/var/tmp'))
+ for name,source in FILES.items():
+  (stage/name).write_bytes(subprocess.check_output(['git','-C',str(repo),'show',commit+':'+source]))
+ name='sema-ram-preflight.service' if '--check' in sys.argv else 'sema-ram-install.service'
+ unit=stage/name
+ unit.write_text('[Unit]\nDescription=Explicit sema-001 RAM pilot installation\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nExecStart=/usr/bin/python3 '+str(stage/'install.py')+(' --check' if '--check' in sys.argv else '')+'\nTimeoutStartSec=240\n')
+ # Keep staging after completion for audit; never unlink files during a root job.
+ for args in [('link','--runtime',str(unit)),('start','--no-block',name)]:
+  subprocess.run(['sudo','-n','/usr/bin/systemctl',*args],check=True)
+ print('RAM_INSTALL_STARTED',commit)
+if __name__=='__main__':main()
