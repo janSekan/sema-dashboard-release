@@ -26,7 +26,7 @@ def write(path,text,mode=0o644):
  if path.is_symlink():raise RuntimeError('Unsafe pilot configuration path')
  path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text);path.chmod(mode)
 def main():
- if os.geteuid()!=0 or Path('/etc/hostname').read_text().strip()!='sema-001':raise SystemExit('Pilot is restricted to sema-001')
+ if os.geteuid()!=0 or Path('/etc/hostname').read_text().strip() not in {'sema-001','sema-002'}:raise SystemExit('Pilot is restricted to sema-001 and sema-002')
  if Path('/etc/sema/ram-optimization.json').exists():raise SystemExit('Pilot already configured; verify or rollback before reinstalling')
  if any(not row.split()[0].startswith('/dev/zram') for row in Path('/proc/swaps').read_text().splitlines()[1:]):raise SystemExit('Disk swap must be reviewed before RAM pilot')
  channel=next((p.read_text().strip() for p in [Path('/etc/sema/update-channel'),Path('/home/jan/.config/sema/update-channel')] if p.exists()),'main')
@@ -123,7 +123,7 @@ RateLimitBurst=200
   run('/usr/bin/python3','-c',"import sys;sys.path.insert(0,'/usr/local/lib/sema-ram');from ram_store import is_tmpfs;assert is_tmpfs('/run/sema_ram')")
   configdir=Path('/etc/sema');configdir.mkdir(parents=True,exist_ok=True)
   configdir.chmod((configdir.stat().st_mode & 0o777)|0o111)
-  write(FILES[0],json.dumps({'enabled':True,'device_id':'sema-001','version':1}))
+  write(FILES[0],json.dumps({'enabled':True,'device_id':Path('/etc/hostname').read_text().strip(),'version':1}))
   run('runuser','-u','jan','--','/usr/bin/python3','-c',"import sys;sys.path.insert(0,'/usr/local/lib/sema-ram');from ram_store import enabled;assert enabled()")
   write('/etc/rpi/swap.conf.d/99-sema-ram.conf','[Main]\nMechanism=zram\n')
   run('systemctl','mask','--now','rpi-zram-writeback.service','rpi-zram-writeback.timer')
@@ -147,7 +147,7 @@ Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/lib/sema-ram/rollback.py
 TimeoutStartSec=180
 ''');run('systemctl','daemon-reload')
-  print('RAM_OPTIMIZATION_INSTALLED pilot=sema-001; verify portal ACK and healthy state')
+  print('RAM_OPTIMIZATION_INSTALLED ; verify portal ACK and healthy state')
  except Exception:
   subprocess.run(['/usr/bin/python3',str(LIB/'rollback.py')],check=False)
   raise

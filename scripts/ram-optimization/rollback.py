@@ -5,7 +5,7 @@ from pathlib import Path
 
 def ctl(*args):subprocess.run(['systemctl',*args],check=True)
 def main():
- if os.geteuid()!=0 or Path('/etc/hostname').read_text().strip()!='sema-001':raise SystemExit('Wrong pilot')
+ if os.geteuid()!=0 or Path('/etc/hostname').read_text().strip() not in {'sema-001','sema-002'}:raise SystemExit('Wrong pilot')
  backup=Path('/var/lib/sema-ram-optimization/backup')
  manifest=json.loads((backup/'manifest.json').read_text())
  # Do not destroy RAM or its disk fallback when disabling this pilot.

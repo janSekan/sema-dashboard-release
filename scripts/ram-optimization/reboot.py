@@ -16,7 +16,7 @@ def preflight():
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--preflight',action='store_true');a=p.parse_args()
- if os.geteuid()!=0 or Path('/etc/hostname').read_text().strip()!='sema-001':raise SystemExit('Only authorized pilot sema-001')
+ if os.geteuid()!=0 or Path('/etc/hostname').read_text().strip() not in {'sema-001','sema-002'}:raise SystemExit('Only authorized testing devices')
  if a.preflight:
   try:preflight();print('RAM_PREFLIGHT_FLUSH_OK')
   except Exception:print('RAM_PREFLIGHT_UNAVAILABLE; final shutdown will checkpoint locally')

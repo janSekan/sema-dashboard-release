@@ -21,7 +21,7 @@ _queues = {}
 def enabled():
     try:
         c = json.loads(CONFIG.read_text())
-        return c.get('enabled') is True and c.get('device_id') == socket.gethostname() == 'sema-001'
+        return c.get('enabled') is True and c.get('device_id') == socket.gethostname() and c['device_id'] in {'sema-001', 'sema-002'}
     except (OSError, ValueError, TypeError):
         return False
 

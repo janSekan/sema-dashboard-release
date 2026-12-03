@@ -7,7 +7,7 @@ FILES['ram_store.py']='backend/ram_store.py'
 
 def main():
  repo=Path('/home/jan/sema')
- if Path('/etc/hostname').read_text().strip()!='sema-001':raise SystemExit('Only sema-001 testing')
+ if Path('/etc/hostname').read_text().strip() not in {'sema-001','sema-002'}:raise SystemExit('Only sema-001 or sema-002 testing')
  commit=subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip()
  if not re.fullmatch('[a-f0-9]{40}',commit):raise SystemExit('Invalid release')
  stage=Path(tempfile.mkdtemp(prefix='sema-ram-install-',dir='/var/tmp'))
@@ -23,7 +23,7 @@ def main():
   if not resolved.startswith('/var/tmp/sema-ram-install-') or Path(resolved).name!=name or fields.get('ActiveState') in ('active','activating','deactivating'):raise SystemExit('Foreign or running installer unit; refusing replacement')
   for args in [('disable','--runtime',name),('reset-failed',name),('daemon-reload',)]:subprocess.run(['sudo','-n','/usr/bin/systemctl',*args],check=True)
  unit=stage/name
- unit.write_text('[Unit]\nDescription=Explicit sema-001 RAM pilot installation\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nExecStart=/usr/bin/python3 '+str(stage/('repair_access.py' if repair else 'install.py'))+(' --check' if '--check' in sys.argv else '')+'\nTimeoutStartSec=240\n')
+ unit.write_text('[Unit]\nDescription=Explicit testing RAM installation\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nExecStart=/usr/bin/python3 '+str(stage/('repair_access.py' if repair else 'install.py'))+(' --check' if '--check' in sys.argv else '')+'\nTimeoutStartSec=240\n')
  # Keep staging after completion for audit; never unlink files during a root job.
  for args in [('link','--runtime',str(unit)),('start','--no-block',name)]:
   subprocess.run(['sudo','-n','/usr/bin/systemctl',*args],check=True)
