@@ -1,6 +1,6 @@
 # RAM telemetria a núdzová SD zásoba – pilot sema-001
 
-Stav 3. 12. 2026: implementované, pred nasadením; iba testing/001.
+Stav 3. 12. 2026: nasadené a overené iba na testing/sema-001, verzia 1.4.7-testing.3 (8cc99e6). Main zostáva 1.4.5 (e4ca042).
 
 ## Správanie
 
@@ -88,3 +88,25 @@ Portál má cross-repo test reálneho ASGI API + RAM SQLite + portálovej SQLite
 300jednotiek je simulácia bounded transportu, nie dôkaz kapacity produkcie.
 Na001 následne overiť skutočné ACK, legacydata, núdzový spool v izolovanom
 RAM sandboxe, opakovaný štart/riadený reboot a reálnu pamäť/zápisy.
+
+
+## 3. 12. 2026 – RAM pilot aktivovaný a overený
+
+Sema-001 beží na 1.4.7-testing.3 (distribúcia 8cc99e6, zdroj 5b5e21b).
+Portálová podpora a5d0d2f je nasadená, schéma DB zostáva 11. Main e4ca042
+ani ostatné zariadenia sa nemenili. Konfigurácie, účty a pôvodná DB zachované.
+
+Overené skutočné ACK, deduplikácia, núdzový SD spool v izolovanom teste a celý
+riadený reboot. Čakajúce meranie zdroja 495a34a7-22cb-4a96-94b4-1c46c89b977a,
+id 35 bolo po obnove v portáli presne raz. Nový boot
+7ecf3b36-6a33-40ae-9b50-66aad42d2ee5, nový RAM zdroj
+98505dd5-b9be-49d7-9c93-bf61a8c21616. Medzera meraní pri reštarte 106 sekúnd.
+Fronty po ACK prázdne, bez strát a spill chyby; zram backing_dev=none.
+Služby dashboard/watchdog/tmpfs aktívne. Záloha konfigurácie:
+/var/lib/sema-ram-optimization/backup; súkromný dôkaz reštartu na jednotke:
+/home/jan/sema-backups/ram-reboot-proof-20261203.json.
+
+Krátke I/O merania nie sú dlhodobý benchmark životnosti SD. Vyhodnotiť
+24–48 hodín a prvý skutočný nočný cyklus pred širším vydaním. RAM journal je
+obmedzený; portál archivuje vybrané klasifikované varovania, nie celý surový log.
+Tvrdý výpadok napájania môže stratiť ešte neodoslané/necheckpointnuté dáta.

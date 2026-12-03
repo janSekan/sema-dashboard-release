@@ -5,11 +5,11 @@ Aktivácia sema-001 bola dokončená 30. 10. 2026: [overený stav a záloha](SEM
 ## Princíp
 
 - `main` v release repozitári je produkcia pre všetky zákaznícke zariadenia.
-- `testing` je testovací release pre sema-001.
+- `testing` je testovací release pre sema-001 a sema-002.
 - `/etc/sema/update-channel` obsahuje jediný riadok `main` alebo `testing`. Ak neexistuje, číta sa `/home/jan/.config/sema/update-channel`; systémový súbor má prednosť.
 - Bez tohto súboru nový updater používa `main`. Staré jednotky môžu ďalej používať svoj pôvodný updater bez zmeny.
 - Súbor kanála je mimo aktualizovaného repozitára. Nastavenie prežije `git reset --hard`.
-- Kanál sa neposudzuje podľa hostname ani automaticky podľa ID; musí sa nastaviť iba na sema-001.
+- Kanál sa neposudzuje podľa hostname ani automaticky podľa ID; od 3. 12. 2026 sa nastavuje iba na sema-001 a sema-002.
 
 Vypnuté jednotky nevyžadujú okamžitý zásah. Po zapnutí ich pôvodný updater stiahne produkčný `main`, nie `testing`. Nový kompatibilný updater dostanú až s budúcim schváleným produkčným release. Aj po tejto aktualizácii zostanú bez lokálneho súboru na `main`.
 
@@ -153,3 +153,11 @@ nepoužívať. Git nespúšťať cez `sudo git ...`.
 
 Používateľ výslovne autorizoval priamy main release23.11.2026 bez testing/001.
 Nejde o zmenu štandardného workflow. Limity: WATCHDOG_RELEASE_143.md.
+
+## Rozšírenie testing na002 – 3. 12. 2026
+
+Používateľ autorizoval testing pre001 aj002 a nasadenie1.4.7-testing.4.
+Obe jednotky používajú spoločný testing artefakt, main sa nemení. RAM režim
+a systémové RAM nastavenia sú naďalej výhradne opt-in001; zmena kanála na002
+ich neaktivuje. Nové schválené testovacie plány obsahujú obe jednotky; staré
+plány001 sa bez nového schválenia nerozširujú.

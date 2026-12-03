@@ -286,3 +286,45 @@ legacy ukladaní. Testing.3 dopĺňa execute/traverse na adresári neprivátneho
 príznaku a explicitný runuser-jan probe. Ostatné súbory ostávajú s pôvodnými
 právami. Test inštalátora teraz beží aj priUMask0077. Jednorazová úzka oprava
 je cez nový root bridge --repair-access; žiadne čerpadlové POST ani zmena účtov.
+
+
+## 3. 12. 2026 – RAM pilot aktivovaný a overený
+
+Sema-001 beží na 1.4.7-testing.3 (distribúcia 8cc99e6, zdroj 5b5e21b).
+Portálová podpora a5d0d2f je nasadená, schéma DB zostáva 11. Main e4ca042
+ani ostatné zariadenia sa nemenili. Konfigurácie, účty a pôvodná DB zachované.
+
+Overené skutočné ACK, deduplikácia, núdzový SD spool v izolovanom teste a celý
+riadený reboot. Čakajúce meranie zdroja 495a34a7-22cb-4a96-94b4-1c46c89b977a,
+id 35 bolo po obnove v portáli presne raz. Nový boot
+7ecf3b36-6a33-40ae-9b50-66aad42d2ee5, nový RAM zdroj
+98505dd5-b9be-49d7-9c93-bf61a8c21616. Medzera meraní pri reštarte 106 sekúnd.
+Fronty po ACK prázdne, bez strát a spill chyby; zram backing_dev=none.
+Služby dashboard/watchdog/tmpfs aktívne. Záloha konfigurácie:
+/var/lib/sema-ram-optimization/backup; súkromný dôkaz reštartu na jednotke:
+/home/jan/sema-backups/ram-reboot-proof-20261203.json.
+
+Krátke I/O merania nie sú dlhodobý benchmark životnosti SD. Vyhodnotiť
+24–48 hodín a prvý skutočný nočný cyklus pred širším vydaním. RAM journal je
+obmedzený; portál archivuje vybrané klasifikované varovania, nie celý surový log.
+Tvrdý výpadok napájania môže stratiť ešte neodoslané/necheckpointnuté dáta.
+
+
+## 3. 12. 2026 – nezávislé karty zariadení (iba lokálne)
+
+Nové pripojenia /device/<id>/ bez prepínania session; dashboard basename/API/
+cache scope podľa dokumentu. Backend overuje aktuálny účet a väzbu pri každej
+požiadavke. Pôvodné rozhranie /device-pump/<id>/ zachované. Starý frontend na
+novom prefixe bezpečne blokovaný409, lokálna koreňová cesta ostáva.
+234 portal +241 device +5 Node testov; mock Chromium dve karty/reload/práva/
+pumpa/local root OK. Žiadny push ani nasadenie. Podrobnosti docs/DEVICE_TABS.md.
+
+
+## 3. 12. 2026 – autorizované rozšírenie testing001+002
+
+Kandidát dashboard1.4.7-testing.4 a portál2026.12.03.2. Nové adresy pilot iba
+001+002; ostatné jednotky zachovávajú legacy. Obe testing jednotky zálohované
+a002 nastavený užívateľský kanáltesting (systémový channel súbor neexistuje).
+RAM systémový režim výhradne001. Pripravené nové testing plány preobe,
+bez automatického rozšírenia starých plánov.239portal+241device+5Node OK.
+Nasadenie ešte treba dokončiť a zdokumentovať skutočné SHA.
