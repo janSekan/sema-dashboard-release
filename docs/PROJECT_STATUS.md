@@ -279,3 +279,10 @@ Oprava testing.2 zahŕňa opakovanie iba po overenom plnom rollbacku a výslovn�
 SQLite temp_store=MEMORY. Serverportála5d0d2f už beží (226testsserverOK),
 DB11zachovaná; záloha backup-Opfxdwmi. 34RAMtestov prešlo priamo naARM001,
 testovacíhttpxiba/tmp bez zásahu do venv. Pripraviť opakované testingnasadenie.
+
+Aktivácia testing.2 už dokončila systémové zmeny, ale následná kontrola zistila
+root-only /etc/sema vytvorené priUMask0077: backend preto korektne zostával na
+legacy ukladaní. Testing.3 dopĺňa execute/traverse na adresári neprivátneho
+príznaku a explicitný runuser-jan probe. Ostatné súbory ostávajú s pôvodnými
+právami. Test inštalátora teraz beží aj priUMask0077. Jednorazová úzka oprava
+je cez nový root bridge --repair-access; žiadne čerpadlové POST ani zmena účtov.

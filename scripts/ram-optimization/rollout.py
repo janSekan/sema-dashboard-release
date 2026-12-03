@@ -2,7 +2,7 @@
 """Explicit pilot root bridge; materialize code from the exact published commit."""
 from pathlib import Path
 import re,subprocess,tempfile,sys
-FILES={name:'scripts/ram-optimization/'+name for name in ('install.py','checkpoint.py','reboot.py','rollback.py','cron_plan.py')}
+FILES={name:'scripts/ram-optimization/'+name for name in ('install.py','checkpoint.py','reboot.py','rollback.py','cron_plan.py','repair_access.py')}
 FILES['ram_store.py']='backend/ram_store.py'
 
 def main():
@@ -13,7 +13,8 @@ def main():
  stage=Path(tempfile.mkdtemp(prefix='sema-ram-install-',dir='/var/tmp'))
  for name,source in FILES.items():
   (stage/name).write_bytes(subprocess.check_output(['git','-C',str(repo),'show',commit+':'+source]))
- name='sema-ram-preflight.service' if '--check' in sys.argv else 'sema-ram-install.service'
+ repair='--repair-access' in sys.argv
+ name='sema-ram-access-fix.service' if repair else 'sema-ram-preflight.service' if '--check' in sys.argv else 'sema-ram-install.service'
  existing=subprocess.run(['sudo','-n','/usr/bin/systemctl','show',name,'-p','FragmentPath','-p','ActiveState'],capture_output=True,text=True)
  fields=dict(line.split('=',1) for line in existing.stdout.splitlines() if '=' in line)
  fragment=fields.get('FragmentPath','')
@@ -22,7 +23,7 @@ def main():
   if not resolved.startswith('/var/tmp/sema-ram-install-') or Path(resolved).name!=name or fields.get('ActiveState') in ('active','activating','deactivating'):raise SystemExit('Foreign or running installer unit; refusing replacement')
   for args in [('disable','--runtime',name),('reset-failed',name),('daemon-reload',)]:subprocess.run(['sudo','-n','/usr/bin/systemctl',*args],check=True)
  unit=stage/name
- unit.write_text('[Unit]\nDescription=Explicit sema-001 RAM pilot installation\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nExecStart=/usr/bin/python3 '+str(stage/'install.py')+(' --check' if '--check' in sys.argv else '')+'\nTimeoutStartSec=240\n')
+ unit.write_text('[Unit]\nDescription=Explicit sema-001 RAM pilot installation\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nExecStart=/usr/bin/python3 '+str(stage/('repair_access.py' if repair else 'install.py'))+(' --check' if '--check' in sys.argv else '')+'\nTimeoutStartSec=240\n')
  # Keep staging after completion for audit; never unlink files during a root job.
  for args in [('link','--runtime',str(unit)),('start','--no-block',name)]:
   subprocess.run(['sudo','-n','/usr/bin/systemctl',*args],check=True)

@@ -121,7 +121,10 @@ RateLimitBurst=200
   run('systemd-tmpfiles','--create','/etc/tmpfiles.d/sema-ram.conf')
   # Activate only after a real tmpfs and all required dependencies exist.
   run('/usr/bin/python3','-c',"import sys;sys.path.insert(0,'/usr/local/lib/sema-ram');from ram_store import is_tmpfs;assert is_tmpfs('/run/sema_ram')")
+  configdir=Path('/etc/sema');configdir.mkdir(parents=True,exist_ok=True)
+  configdir.chmod((configdir.stat().st_mode & 0o777)|0o111)
   write(FILES[0],json.dumps({'enabled':True,'device_id':'sema-001','version':1}))
+  run('runuser','-u','jan','--','/usr/bin/python3','-c',"import sys;sys.path.insert(0,'/usr/local/lib/sema-ram');from ram_store import enabled;assert enabled()")
   write('/etc/rpi/swap.conf.d/99-sema-ram.conf','[Main]\nMechanism=zram\n')
   run('systemctl','mask','--now','rpi-zram-writeback.service','rpi-zram-writeback.timer')
   run('systemctl','daemon-reload')
