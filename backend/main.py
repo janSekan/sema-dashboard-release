@@ -695,6 +695,13 @@ if APP_ENV == "production":
         name="assets",
     )
 
+    @app.get("/logo-100.png", include_in_schema=False)
+    def serve_dashboard_icon():
+        icon = FRONTEND_DIST / "logo-100.png"
+        if not icon.is_file():
+            raise HTTPException(status_code=404, detail="Dashboard icon not found")
+        return FileResponse(icon, media_type="image/png")
+
     @app.get("/{full_path:path}")
     def serve_react_app(full_path: str):
         index_file = FRONTEND_DIST / "index.html"

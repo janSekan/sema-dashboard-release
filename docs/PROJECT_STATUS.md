@@ -328,3 +328,19 @@ a002 nastavený užívateľský kanáltesting (systémový channel súbor neexis
 RAM systémový režim výhradne001. Pripravené nové testing plány preobe,
 bez automatického rozšírenia starých plánov.239portal+241device+5Node OK.
 Nasadenie ešte treba dokončiť a zdokumentovať skutočné SHA.
+
+
+## 3. 12. 2026 – testing001+002 dokončené, portál čaká na sudo krok
+
+Obe jednotky živé na6bea67dfc1b27d5cee3e27008fe0b2d8972ba324 /1.4.7-testing.4.
+Zdroj dashboard7cb27c7, portálový kandidát a48d2b6 pripravený na serveri:
+/home/jan/sema-portal-deploy/a48d2b6/deploy.sh. Užívateľ dostal príkaz so sudo;
+po DEPLOYMENT_OK treba overiť verejné pripnuté dokumenty/API/pumpu a ostatné
+legacy zariadenia. Main e4ca042 bez zmeny. Zdrojové development/main nepushnuté.
+002 má /home/jan/.config/sema/update-channel=testing, systémový súbor nie je.
+Zálohy001 before-device-tabs-20261203-071501 a002 ...-071509 pod
+/home/jan/sema-backups. Env, účty, nastavenia a integrity DB overené po update.
+RAMtrue iba001,002 RAMfalse. Služby/backend/watchdog/update/recovery timery OK.
+239 portal testov lokálne (aj cross-repo), server239 s1skip voliteľného
+cross-repo testu;241device+5Node a buildy OK. Chromium po finálnom builde:
+2karty/reload/API/storage/pumpa/role/localroot OK, bezJSchýb.
