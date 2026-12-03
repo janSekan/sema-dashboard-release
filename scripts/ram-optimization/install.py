@@ -55,7 +55,18 @@ def main():
  for name in ('ram_store.py','checkpoint.py','reboot.py','rollback.py','cron_plan.py'):
   shutil.copy2(HERE/name,LIB/name);(LIB/name).chmod(0o644)
  BACKUP.mkdir(parents=True,exist_ok=True);BACKUP.chmod(0o700)
- if (BACKUP/'manifest.json').exists():raise SystemExit('An earlier pilot backup exists; do not overwrite it')
+ if (BACKUP/'manifest.json').exists():
+  old_manifest=json.loads((BACKUP/'manifest.json').read_text())
+  for i,record in enumerate(old_manifest['files']):
+   p=Path(record['path'])
+   if record['exists']:
+    if not p.is_file() or p.is_symlink() or p.read_bytes()!=(BACKUP/str(i)).read_bytes():raise SystemExit('Earlier pilot is not fully restored; preserve backup')
+   elif p.exists() or p.is_symlink():raise SystemExit('Earlier pilot configuration remains; preserve backup')
+  if old_manifest.get('root_cron_original') is not None and root_result.stdout!=old_manifest['root_cron_original']:raise SystemExit('Earlier root cron was not restored')
+  # Retain the original failed-attempt evidence; start a fresh snapshot only
+  # after proving every tracked file and root cron have been restored.
+  BACKUP.rename(BACKUP.with_name('backup-restored-'+str(time.time_ns())))
+  BACKUP.mkdir(mode=0o700)
  records=[]
  for index,name in enumerate(FILES):
   p=Path(name)
@@ -104,7 +115,7 @@ RuntimeMaxFileSize=2M
 RateLimitIntervalSec=30s
 RateLimitBurst=200
 ''')
-  site=re.sub(r'(^\s*server\s*\{)',r'\1\n    access_log off;\n    error_log syslog:server=unix:/dev/log,tag=sema-nginx warn;',nginx,flags=re.M)
+  site=re.sub(r'(^\s*server\s*\{)',r'\1\n    access_log off;\n    error_log syslog:server=unix:/dev/log,tag=sema_nginx warn;',nginx,flags=re.M)
   write(FILES[6],site);run('nginx','-t')
   run('systemctl','daemon-reload');run('systemctl','enable','--now','run-sema_ram.mount')
   run('systemd-tmpfiles','--create','/etc/tmpfiles.d/sema-ram.conf')

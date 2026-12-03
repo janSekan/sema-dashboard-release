@@ -98,7 +98,7 @@ class Spool:
         if self.path.is_symlink(): raise OSError('Unsafe RAM queue file')
         c = sqlite3.connect(self.path, timeout=2)
         c.execute('PRAGMA busy_timeout=2000');c.execute('PRAGMA journal_mode=MEMORY')
-        c.execute('PRAGMA synchronous=OFF');c.execute('PRAGMA cache_size=-512')
+        c.execute('PRAGMA synchronous=OFF');c.execute('PRAGMA temp_store=MEMORY');c.execute('PRAGMA cache_size=-512')
         # Includes record/index/metadata overhead, not just serialized payloads.
         c.execute(f'PRAGMA max_page_count={max(64, self.capacity//4096)}')
         try:

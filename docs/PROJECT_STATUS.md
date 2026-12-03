@@ -271,3 +271,11 @@ Novýram_store/ram_api, dual legacy export,120s emergency/300s batching,
 rootdiagnostika+volatilejournal, zramwritebackoff, nočný preflight/checkpoint,
 backup/rollback infra. Verzia1.4.7-testing.1; zákaznícky main sa nemení.
 Koncepcia/limity a testy: docs/RAM_OPTIMIZATION.md. Zatiaľ nenasadené.
+
+Prvý pokus o aktiváciu654fc50/testing.1 zastavil nginx parser kvôli neplatnému
+syslogtagu sema-nginx. Rollback obnovil pôvodnú konfiguráciu, backend aj watchdog
+zdravé, RAMflagneaktivovaný. Tag sema_nginx overenýreálnymnginx-t na001.
+Oprava testing.2 zahŕňa opakovanie iba po overenom plnom rollbacku a výslovný
+SQLite temp_store=MEMORY. Serverportála5d0d2f už beží (226testsserverOK),
+DB11zachovaná; záloha backup-Opfxdwmi. 34RAMtestov prešlo priamo naARM001,
+testovacíhttpxiba/tmp bez zásahu do venv. Pripraviť opakované testingnasadenie.
