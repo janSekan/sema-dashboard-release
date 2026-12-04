@@ -1,3 +1,4 @@
+from unit_features import router as features_router, capabilities, dhw_enabled, DHW_FIELDS
 from telemetry import collector, source_id, export_events
 from services.software_info import software_info
 from ha_api import router as ha_router, store as ha_store
@@ -6,6 +7,7 @@ from contextlib import suppress
 
 import os
 from datetime import datetime, timezone
+from core.device_context import device_context
 from data.config.config import DEVICE_ID
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
@@ -94,8 +96,8 @@ class ControlUpdate(BaseModel):
 class SettingsUpdate(BaseModel):
     minIndoorCool: float
     maxIndoorHeat: float
-    minWaterTemp: float
-    maxWaterTemp: float
+    minWaterTemp: Optional[float] = None
+    maxWaterTemp: Optional[float] = None
     constant: Optional[int] = None
     limitWater: Optional[float] = None
     limitHeat: Optional[float] = None
@@ -208,6 +210,8 @@ origins = [
 ]
 
 
+app.include_router(features_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -283,6 +287,7 @@ def get_dashboard(
     try:
         return {
             "dashboard": get_dashboard_data(),
+            "capabilities": capabilities(),
             "control": get_control_data(),
         }
     except Exception as e:
@@ -385,6 +390,8 @@ def get_settings(current_user=Depends(get_current_user), trusted=Depends(require
     try:
         html = fetch_parameters_html()
         data = parse_settings_params(html)
+        if not dhw_enabled():
+            data = {key: value for key, value in data.items() if key not in DHW_FIELDS}
         return data if can_configure_pump(current_user.role) else {
             key: value for key, value in data.items() if key in BASIC_SETTINGS
         }
@@ -470,6 +477,13 @@ def post_heating_main_temp_reference(
 def me(current_user = Depends(get_current_user),trusted=Depends(require_trusted_access),):
     return current_user
     
+@app.get(f"{API_BASE}/device-context")
+def get_device_context(request: Request, current_user=Depends(get_current_user),
+                       trusted=Depends(require_trusted_access)):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(device_context(request, current_user.role, DEVICE_ID),
+                        headers={"Cache-Control": "no-store"})
+
 @app.get(f"{API_BASE}/account")
 def get_my_account(current_user=Depends(get_current_user),trusted=Depends(require_trusted_access),):
     return {
@@ -505,6 +519,8 @@ def build_parameters_payload(current_form: dict, data):
 def post_settings(data: SettingsUpdate, current_user=Depends(get_current_user),
                   trusted=Depends(require_trusted_access)):
     supplied = data.model_fields_set
+    if not dhw_enabled() and supplied & DHW_FIELDS:
+        raise HTTPException(409, "Táto jednotka nemá nakonfigurovaný ohrev TÚV.")
     if not can_configure_pump(current_user.role) and supplied - BASIC_SETTINGS:
         raise HTTPException(403, "Technical pump settings access required")
     try:
@@ -625,7 +641,7 @@ def sync_measurements(
 
 @app.get(f"{API_BASE}/sync/metadata")
 def sync_metadata(trusted=Depends(require_portal_sync)):
-    return {"device_id": DEVICE_ID, "source_db_id": source_id(), "version": 2}
+    return {"device_id": DEVICE_ID, "source_db_id": source_id(), "version": 2, "capabilities": capabilities()}
 
 
 @app.get(f"{API_BASE}/sync/events")
@@ -672,6 +688,13 @@ if APP_ENV == "production":
         StaticFiles(directory=FRONTEND_DIST / "assets"),
         name="assets",
     )
+
+    @app.get("/logo-100.png", include_in_schema=False)
+    def serve_dashboard_icon():
+        icon = FRONTEND_DIST / "logo-100.png"
+        if not icon.is_file():
+            raise HTTPException(status_code=404, detail="Dashboard icon not found")
+        return FileResponse(icon, media_type="image/png")
 
     @app.get("/{full_path:path}")
     def serve_react_app(full_path: str):

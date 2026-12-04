@@ -93,8 +93,8 @@ def get_dashboard_data():
 
     heat_stage_map = {
         1: "Kompresor",
-        2: "Bivalent 1",
-        3: "Bivalent 2",
+        2: "Bivalent L",
+        3: "Bivalent H",
         4: "Letný režim",
     }
 
