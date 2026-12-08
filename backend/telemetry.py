@@ -10,6 +10,7 @@ import requests
 import xml.etree.ElementTree as ET
 
 from db import get_conn
+import ram_store
 from heatpump_client import get_device_url, get_auth
 
 log = logging.getLogger(__name__)
@@ -104,6 +105,22 @@ def export_events(after_id, limit):
 def write_batch(samples, events):
     if not samples and not events:
         return
+    q = ram_store.queue()
+    if q is not None:
+        records=[]
+        for sample in samples:
+            row=dict(ts=sample['ts'],**sample['values'],state_json=json.dumps(sample['state'],ensure_ascii=False),raw_json=json.dumps(sample['raw'],ensure_ascii=False))
+            if len(ram_store.encode(row).encode())>ram_store.MAX_RECORD_BYTES-1024:
+                row['raw_json']=json.dumps({'_omitted':'RAM record size limit'})
+                row['state_json']=json.dumps({k:v for k,v in sample['state'].items() if k in ('heating','dhw','fault','defrost','status.st1','status.st2','status.st3')})
+            records.append(('measurements',row,0))
+        for event in events:
+            row=dict(event);row['details']=json.dumps(event['details'],ensure_ascii=False)
+            if len(ram_store.encode(row).encode())>ram_store.MAX_RECORD_BYTES-1024:
+                row['details']=json.dumps({'field':event['details'].get('field'),'_omitted':'RAM record size limit'})
+            records.append(('events',row,int(event['level']!='info')))
+        q.append_many(records)
+        return
     conn = get_conn()
     try:
         with conn:
@@ -189,13 +206,17 @@ class Collector:
                     async with self.lock:
                         critical = self.observe(snapshot, started)
                         due = self.last_flush is None or started - self.last_flush >= FLUSH_SECONDS
-                        if critical or due or len(self.events) >= MAX_BUFFERED_EVENTS:
+                        if ram_store.enabled() or critical or due or len(self.events) >= MAX_BUFFERED_EVENTS:
                             await self.flush_locked()
+                    q=ram_store.queue()
+                    if q is not None:await asyncio.to_thread(q.tick)
                 except Exception:
                     log.exception('Telemetry observation/flush failed')
                 await asyncio.sleep(max(1, POLL_SECONDS - (time.monotonic() - started)))
         finally:
-            await self.flush()
+            await self.flush(include_latest=True)
+            q=ram_store.queue()
+            if q is not None:await asyncio.to_thread(q.checkpoint)
 
 
 collector = Collector()

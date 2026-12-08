@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 PAYLOAD = {
+    'ram_store.py': 'usr/local/lib/sema-device-watchdog/ram_store.py',
     'health_events.py': 'usr/local/lib/sema-device-watchdog/health_events.py',
     'watchdog.py': 'usr/local/lib/sema-device-watchdog/watchdog.py',
     'sema-device-watchdog.service': 'etc/systemd/system/sema-device-watchdog.service',

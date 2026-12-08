@@ -155,6 +155,8 @@ async def lifespan(app: FastAPI):
                     await task
 
 app = FastAPI(lifespan=lifespan)
+from update_activity import router as update_activity_router
+app.include_router(update_activity_router)
 from maintenance import router as maintenance_router
 app.include_router(maintenance_router)
 app.include_router(ha_router)
@@ -678,6 +680,10 @@ def sync_status(
         from services.watchdog_health import export_watchdog
         result['watchdog'] = export_watchdog(watchdog_after, watchdog_source)
     return result
+
+
+from ram_api import create_router as create_ram_router
+app.include_router(create_ram_router(sync_status,collector,DEVICE_ID,f'{API_BASE}/sync'))
 
 
 

@@ -32,7 +32,7 @@ PY
 systemd-analyze verify "$here/sema-device-watchdog.service"
 backup=$(mktemp -d /var/backups/sema-device-watchdog-XXXXXXXX)
 chmod 700 "$backup"
-files=(/usr/local/lib/sema-device-watchdog/health_events.py /usr/local/lib/sema-device-watchdog/watchdog.py /etc/systemd/system/sema-device-watchdog.service /etc/systemd/journald.conf.d/90-sema-device-watchdog.conf /etc/sema-device-watchdog.json)
+files=(/usr/local/lib/sema-device-watchdog/ram_store.py /usr/local/lib/sema-device-watchdog/health_events.py /usr/local/lib/sema-device-watchdog/watchdog.py /etc/systemd/system/sema-device-watchdog.service /etc/systemd/journald.conf.d/90-sema-device-watchdog.conf /etc/sema-device-watchdog.json)
 for i in "${!files[@]}"; do
  if [[ -e ${files[$i]} || -L ${files[$i]} ]]; then cp -a -- "${files[$i]}" "$backup/$i"; fi
 done
@@ -54,6 +54,7 @@ rollback() {
 trap rollback ERR
 install -d -m 755 /usr/local/lib/sema-device-watchdog /etc/systemd/journald.conf.d
 install -d -o root -g jan -m 0750 /var/lib/sema-device-health
+install -m 644 "$here/ram_store.py" /usr/local/lib/sema-device-watchdog/ram_store.py
 install -m 644 "$here/health_events.py" /usr/local/lib/sema-device-watchdog/health_events.py
 install -m 644 "$here/watchdog.py" /usr/local/lib/sema-device-watchdog/watchdog.py
 install -m 644 "$here/sema-device-watchdog.service" /etc/systemd/system/sema-device-watchdog.service
@@ -78,7 +79,7 @@ PY
 systemctl restart systemd-journald.service
 journalctl --flush
 # Capture effective configuration: persistent journal requires the final Storage setting.
-systemd-analyze cat-config systemd/journald.conf | python3 -c 'import sys; values=[x.split("=",1)[1].strip() for x in sys.stdin if x.strip().startswith("Storage=")]; assert values and values[-1]=="persistent", "Storage overridden by a later drop-in"'
+systemd-analyze cat-config systemd/journald.conf | python3 -c 'import sys; values=[x.split("=",1)[1].strip() for x in sys.stdin if x.strip().startswith("Storage=")]; from pathlib import Path; import json; p=Path("/etc/sema/ram-optimization.json"); ram=p.exists() and json.loads(p.read_text()).get("enabled") is True; assert values and values[-1]==("volatile" if ram else "persistent"), "Unexpected journal storage"'
 [[ -n $(find /var/log/journal -name '*.journal' -print -quit) ]]
 systemctl daemon-reload
 systemctl enable sema-device-watchdog.service
