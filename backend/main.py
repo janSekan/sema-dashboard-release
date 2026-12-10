@@ -303,6 +303,11 @@ def proxy_test(request: Request):
         "role": request.headers.get("X-SEMA-Proxy-Role"),
     }
 
+@app.get(f"{API_BASE}/trend")
+def get_dashboard_trend(trusted=Depends(require_trusted_access)):
+    return collector.trend.read()
+
+
 @app.get(f"{API_BASE}/history")
 def get_history(limit: int = 20, trusted=Depends(require_trusted_access),):
 
