@@ -1,5 +1,7 @@
 """Low-write telemetry: observe in RAM, commit batches, never control the pump."""
 import asyncio
+from collections import deque
+from threading import Lock
 import json
 import logging
 import math
@@ -10,6 +12,7 @@ import requests
 import xml.etree.ElementTree as ET
 
 from db import get_conn
+from pump_sensors import pump_temperatures
 import ram_store
 from heatpump_client import get_device_url, get_auth
 
@@ -77,11 +80,12 @@ def fetch_snapshot():
         if power is not None:
             state['heating'] = status['st1'] == '1' and status['st3'] == '0' and power > 0
     values = {}
-    mapping = {'ot': ('status','tep8'), 'it': ('status','tep2'), 'wt': ('status','tep4'), 'ht': ('status','tep3'),
-               'ext': ('temperatures','tep1'), 'eqt': ('temperatures','tep9'), 'et': ('temperatures','tep5'),
+    mapping = {'ot': ('status','tep8'), 'ht': ('status','tep3'),
+               'eqt': ('temperatures','tep9'), 'et': ('temperatures','tep5'),
                'ft': ('temperatures','tep6'), 'gt': ('temperatures','tep7'), 'pr': ('status','pwr')}
     for column, (section, field) in mapping.items():
         values[column] = number(raw[section].get(field))
+    values['it'], values['ext'], values['wt'] = map(number, pump_temperatures(raw))
     return {'ts': utc_now(), 'raw': raw, 'state': state, 'values': values}
 
 
@@ -134,15 +138,49 @@ def write_batch(samples, events):
         conn.close()
 
 
+class DashboardTrend:
+    """Hold the first observed value per five-minute bucket, independently of delivery."""
+    STEP = 300
+    POINTS = 12
+    SERIES = {
+        'outdoor': 'ot', 'indoor': 'it', 'water': 'wt', 'heat': 'ht',
+        'equiterm': 'eqt', 'exchanger': 'ext', 'progress': 'pr',
+    }
+
+    def __init__(self):
+        self.buckets = deque(maxlen=self.POINTS)
+        self.lock = Lock()
+
+    def observe(self, snapshot):
+        bucket = int(datetime.fromisoformat(snapshot['ts']).timestamp()) // self.STEP
+        with self.lock:
+            if not self.buckets or bucket > self.buckets[-1][0]:
+                self.buckets.append((bucket, {field: snapshot['values'].get(field)
+                                              for field in self.SERIES.values()}))
+
+    def read(self, now=None):
+        end = int(time.time() if now is None else now) // self.STEP
+        slots = range(end - self.POINTS + 1, end + 1)
+        with self.lock:
+            buckets = dict(self.buckets)
+        return {
+            'ts': [datetime.fromtimestamp(slot * self.STEP, timezone.utc).isoformat() for slot in slots],
+            **{name: [buckets.get(slot, {}).get(field) for slot in slots]
+               for name, field in self.SERIES.items()},
+        }
+
+
 class Collector:
     def __init__(self):
         self.samples, self.events, self.previous = [], [], {}
+        self.trend = DashboardTrend()
         self.last_sample = self.last_flush = None
         self.lock = asyncio.Lock()
         self.last_observed = None
         self.last_recorded_ts = None
 
     def observe(self, snapshot, now):
+        self.trend.observe(snapshot)
         state = snapshot['state']
         critical = False
         if not self.previous:

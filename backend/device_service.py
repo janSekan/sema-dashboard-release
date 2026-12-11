@@ -1,3 +1,4 @@
+from pump_sensors import pump_temperatures
 import requests
 import xml.etree.ElementTree as ET
 import os
@@ -103,13 +104,14 @@ def get_dashboard_data():
         2: "E Ohrev TUV",
     }
 
+    indoor, exchanger, water = pump_temperatures({"status": raw, "temperatures": temps})
     return {
-        "indoorTemp": raw["tep2"],
+        "indoorTemp": indoor,
         "outdoorTemp": raw["tep8"],
-        "waterTemp": raw["tep4"],
+        "waterTemp": water,
         "heatTemp": raw["tep3"],
 
-        "exchangerTemp":temps["tep1"],
+        "exchangerTemp": exchanger,
         "eTemp":temps["tep5"],
         "fTemp":temps["tep6"],
         "gTemp":temps["tep7"],
